@@ -4,6 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Einladung – Buzzword Bingo</title>
+    <!-- iOS Safari: native "Öffnen" / "Laden" banner. app-argument is set by JS below. -->
+    <meta name="apple-itunes-app" content="app-id=6793326479" id="itunes-meta">
     <style>
         body {
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -30,6 +32,19 @@
             color: #7b61ff;
         }
         .hint { color: #888; font-size: 0.9em; }
+        .btn-secondary {
+            display: inline-block;
+            margin: 4px 0;
+            padding: 14px 28px;
+            border-radius: 999px;
+            border: 2px solid #7b61ff;
+            color: #7b61ff;
+            font-weight: 700;
+            text-decoration: none;
+        }
+        .steps { text-align: left; max-width: 420px; margin: 28px auto 0; color: #444; font-size: 0.95em; }
+        .steps li { margin-bottom: 6px; }
+        .copied { color: #2e9e4f; font-weight: 600; min-height: 1.4em; }
         .btn {
             display: inline-block;
             margin: 28px 0 8px;
@@ -52,8 +67,15 @@
 <div class="code" id="code">––––––</div>
 <p class="hint" id="kind">Einladungscode</p>
 
-<a class="btn" id="open" href="#">In der App öffnen</a>
-<p class="hint">Noch keine App? Dann gib den Code oben einfach manuell in der App ein.</p>
+<a class="btn" id="store" href="https://apps.apple.com/de/app/id6793326479">App laden &amp; mitspielen</a>
+<p class="copied" id="copied"></p>
+<a class="btn-secondary" id="open" href="#">Ich habe die App schon</a>
+
+<ol class="steps" id="steps">
+    <li>Buzzword Bingo kostenlos im App Store laden.</li>
+    <li>App öffnen und <strong id="where">„Online spielen“ → „Raum beitreten“</strong> wählen.</li>
+    <li>Den Code oben eingeben (er wird beim Tippen auf „App laden“ automatisch kopiert).</li>
+</ol>
 
 <p class="foot">
     <a href="index.html">Über die App</a> ·
@@ -62,22 +84,53 @@
 </p>
 
 <script>
-    // Read the invite from the query string and wire up the deep link.
+    // Read the invite from the query string.
     var params = new URLSearchParams(window.location.search);
     var code = (params.get("code") || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
     var type = params.get("type") === "room" ? "room" : "friend";
+    var storeURL = "https://apps.apple.com/de/app/id6793326479";
+    var appURL = "buzzwordbingo://" + (type === "room" ? "join" : "add") + "?code=" + code;
+
+    function copyCode() {
+        if (!code || !navigator.clipboard) return;
+        navigator.clipboard.writeText(code).then(function () {
+            document.getElementById("copied").textContent = "Code " + code + " kopiert ✓";
+        }).catch(function () {});
+    }
 
     if (code) {
         document.getElementById("code").textContent = code;
         document.getElementById("kind").textContent =
             type === "room" ? "Raum-Code" : "Freundescode";
-        document.getElementById("open").href =
-            "buzzwordbingo://" + (type === "room" ? "join" : "add") + "?code=" + code;
+        if (type === "friend") {
+            document.getElementById("where").textContent = "„Freunde“ → „Freund hinzufügen“ → Code";
+        }
+        // Smart App Banner: if the app is installed, Safari's "Öffnen" passes the invite in.
+        document.getElementById("itunes-meta").setAttribute(
+            "content", "app-id=6793326479, app-argument=" + appURL);
     } else {
         document.getElementById("code").textContent = "?";
         document.getElementById("kind").textContent = "Kein Code in der Einladung gefunden.";
         document.getElementById("open").style.display = "none";
     }
+
+    // Primary: App Store. Copy the code first so it can be pasted after installing.
+    document.getElementById("store").addEventListener("click", function () { copyCode(); });
+
+    // Secondary: try the installed app. If nothing happens (app not installed),
+    // fall back to the App Store instead of leaving the user on an error.
+    document.getElementById("open").addEventListener("click", function (e) {
+        e.preventDefault();
+        copyCode();
+        var left = false;
+        document.addEventListener("visibilitychange", function () {
+            if (document.hidden) left = true;
+        });
+        window.location.href = appURL;
+        setTimeout(function () {
+            if (!left && !document.hidden) window.location.href = storeURL;
+        }, 1600);
+    });
 </script>
 
 </body>
