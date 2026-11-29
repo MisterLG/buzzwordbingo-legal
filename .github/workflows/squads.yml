@@ -1,0 +1,54 @@
+# Keeps data/squads.json (football bingo squads) current.
+# Runs twice a week; the script never overwrites good data with a broken
+# download (see tools/build_squads.py), and only commits when squads changed.
+name: Kader aktualisieren
+
+on:
+  schedule:
+    - cron: "23 4 * * 1,4"   # Mo + Do, 04:23 UTC
+  workflow_dispatch:          # manuell: Actions → "Kader aktualisieren" → Run workflow
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: squads
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Kader von Wikipedia laden
+        run: python3 -I tools/build_squads.py
+
+      - name: Änderungen committen
+        id: commit
+        run: |
+          if git diff --quiet -- data/squads.json; then
+            echo "Keine Änderungen."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/squads.json
+          git commit -m "Kader aktualisiert"
+          git push
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      # Pushes made with GITHUB_TOKEN may not trigger a Pages build on their
+      # own, so request one explicitly.
+      - name: GitHub Pages neu bauen
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/${{ github.repository }}/pages/builds" || echo "Pages-Build konnte nicht angestoßen werden – wird beim nächsten Push nachgeholt."
