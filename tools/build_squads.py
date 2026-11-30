@@ -28,6 +28,8 @@ UA = "BingoSquadBuilder/1.0 (weekly squad list build; python-urllib)"
 WIKI_API = "https://en.wikipedia.org/w/api.php"
 WIKIDATA_API = "https://www.wikidata.org/w/api.php"
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "squads.json")
+# Players who asked not to appear (takedown list): one name per line, '#' = comment.
+EXCLUDE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "exclude.txt")
 
 MIN_PLAYERS = 16        # below this a parsed squad is considered broken
 MAX_PLAYERS = 45        # above this we probably swallowed youth/loan lists
@@ -297,7 +299,16 @@ def load_previous():
         return None
 
 
+def load_exclusions():
+    try:
+        with open(EXCLUDE, encoding="utf-8") as f:
+            return {l.strip().lower() for l in f if l.strip() and not l.lstrip().startswith("#")}
+    except FileNotFoundError:
+        return set()
+
+
 def main():
+    excluded = load_exclusions()
     today = dt.date.today()
     season = season_string(today)
     previous = load_previous()
@@ -340,7 +351,8 @@ def main():
             club_title = resolved[t["title"]]
             qid, de_label = labels.get(club_title, (None, None))
             team_id = qid or club_title
-            squad = [p for p in squads[t["title"]] if p["title"] in valid]
+            squad = [p for p in squads[t["title"]] if p["title"] in valid
+                     and p["name"].lower() not in excluded and p["title"].lower() not in excluded]
             if not (MIN_PLAYERS <= len(squad) <= MAX_PLAYERS):
                 if team_id in prev_teams:
                     print(f"  {club_title}: {len(squad)} players → keeping previous", file=sys.stderr)
@@ -370,7 +382,8 @@ def main():
         "version": 1,
         "season": season,
         "updated": today.isoformat(),
-        "attribution": "Kader: Wikipedia (CC BY-SA 4.0) · Vereinsnamen: Wikidata (CC0)",
+        "attribution": "Kader: Wikipedia-Autoren, bearbeitet (nur Spielernamen), CC BY-SA 4.0 · Vereinsnamen: Wikidata (CC0)",
+        "license": "CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/)",
         "leagues": leagues_out,
     }
     # Only rewrite when the content changed, so the date doesn't bump for nothing.

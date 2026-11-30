@@ -1,0 +1,5 @@
+# Sperrliste: Spieler, die nicht im Fußball-Bingo erscheinen sollen
+# (z. B. nach einer Beschwerde). Ein Name pro Zeile, genau wie in squads.json
+# ("name"), z. B.:  Max Mustermann
+# Wirkt beim nächsten automatischen Lauf (Mo/Do) oder sofort per
+# Actions → „Kader aktualisieren" → Run workflow.
